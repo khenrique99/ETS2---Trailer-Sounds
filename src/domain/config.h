@@ -45,7 +45,7 @@ struct Config {
 
     // [ui]
     bool appEnabled = true;           // atalho que abre o painel (dentro do jogo ou TrailerSounds.exe)
-    std::string hotkey = "CTRL+PLUS"; // formato de shared/hotkey_combo.h
+    std::string hotkey = "CTRL+Q"; // formato de shared/hotkey_combo.h
     bool inGamePanel = true;          // mode = game: painel desenhado dentro do jogo; external: TrailerSounds.exe
 };
 

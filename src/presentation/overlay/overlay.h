@@ -2,9 +2,9 @@
 // Painel do Trailer Sounds desenhado DENTRO do jogo (DirectX 11 + Dear ImGui), como o do Trailer Control.
 //
 // Como funciona:
-//  - Uma thread curta cria uma swap chain descartavel so para descobrir a vtable do IDXGISwapChain
-//    e troca os ponteiros de Present / Present1 por funcoes nossas (o jogo usa a mesma vtable do
-//    dxgi.dll). Nenhum codigo do exe do jogo e alterado e nada e lido da memoria do jogo.
+//  - Alguns segundos depois de ligar (para os outros plugins terminarem de desviar o DirectX), uma thread
+//    desvia o Present / Present1 do dxgi.dll (present_hook.h). Nenhum codigo do exe do
+//    jogo e alterado e nada e lido da memoria do jogo.
 //  - Com o painel aberto, cada Present desenha o ImGui por cima do quadro e a janela do jogo e
 //    "subclassada" para o mouse/teclado irem so para o painel (o caminhao nao recebe nada).
 //  - O estado vem de PanelHost::snapshot() a cada quadro e os comandos vao por PanelHost::submit().
@@ -27,11 +27,11 @@ public:
 
     // Thread do jogo. enabled = [ui] mode = game. Instala os hooks na primeira vez.
     void configure(bool enabled, PanelHost *host);
-    // Desfaz hooks e subclasse; antes de a DLL (e o host) sairem da memoria.
+    // Desliga o painel (os hooks passam a so repassar) e desfaz a subclasse; antes de o host sair da memoria.
     void shutdown();
 
-    // Hooks instalados e painel habilitado (senao o atalho abre o app externo).
-    bool active() const { return hooked_.load() && enabled_.load() && !blockedByMultiplayer(); }
+    // Hooks instalados, painel habilitado e quadros do jogo chegando (senao o atalho abre o app externo).
+    bool active() const;
     bool isOpen() const { return open_.load(); }
     void toggle();
     void close();

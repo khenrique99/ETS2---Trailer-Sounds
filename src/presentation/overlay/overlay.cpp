@@ -1,7 +1,9 @@
 #include "presentation/overlay/overlay.h"
 
 #include "infrastructure/log.h"
+#include "presentation/overlay/input_hook.h"
 #include "presentation/overlay/overlay_ui.h"
+#include "presentation/overlay/present_hook.h"
 #include "shared/ipc.h"
 
 #include <windows.h>
@@ -15,6 +17,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <deque>
 #include <mutex>
 
 // Declarada em imgui_impl_win32.cpp dentro de "#if 0".
@@ -24,28 +28,24 @@ namespace aa {
 
 namespace {
 
-// Posicoes na vtable de IDXGISwapChain / IDXGISwapChain1 (IUnknown 0-2, IDXGIObject 3-6,
-// IDXGIDeviceSubObject 7, IDXGISwapChain 8..17, IDXGISwapChain1 18..).
-constexpr int kSlotPresent = 8;
-constexpr int kSlotPresent1 = 22;
-
-using PresentFn = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain *, UINT, UINT);
-using Present1Fn = HRESULT(STDMETHODCALLTYPE *)(IDXGISwapChain1 *, UINT, UINT, const DXGI_PRESENT_PARAMETERS *);
-
-// Tudo que os hooks (funcoes soltas) precisam ver. Vive o tempo da DLL.
+// Tudo que os hooks (funcoes soltas) precisam ver. Vive o tempo da DLL (fixada na memoria depois do desvio).
 struct Hooks {
-    void **vtable = nullptr;
-    PresentFn origPresent = nullptr;
-    Present1Fn origPresent1 = nullptr;
-    bool patchedPresent = false;
-    bool patchedPresent1 = false;
+    presenthook::PresentFn origPresent = nullptr;
+    presenthook::Present1Fn origPresent1 = nullptr;
+    bool installed = false; // escrito pela thread de instalacao; lido depois do join dela
     std::atomic<int> inflight{0};
     std::atomic<bool> failed{false};
     std::atomic<bool> shuttingDown{false};
+    std::atomic<unsigned long long> lastFrameMs{0}; // GetTickCount64 do ultimo Present que passou por nos
+    bool refusalLogged = false;                    // thread de render
 
     // ImGui + janela. Protegidos por mtx (WndProc e render rodam em threads diferentes).
     std::recursive_mutex mtx;
-    bool imguiReady = false;
+    std::atomic<bool> imguiReady{false};
+    bool leftDown = false; // thread de render: ultimo estado do botao esquerdo entregue ao ImGui
+    bool ownCursor = false;  // o ponteiro do painel e movido pelo DirectInput (thread de render, como os abaixo)
+    ImVec2 cursor{0.0f, 0.0f};
+    std::deque<bool> clicks; // mudancas do botao que ainda faltam entregar
     HWND hwnd = nullptr;
     WNDPROC origWndProc = nullptr;
     bool unicodeWindow = true;
@@ -66,29 +66,6 @@ struct InflightGuard {
     InflightGuard() { ++g.inflight; }
     ~InflightGuard() { --g.inflight; }
 };
-
-// ------------------------------------------------------------------ vtable
-
-bool patchSlot(int slot, void *hook, void **orig) {
-    void **entry = g.vtable + slot;
-    DWORD old = 0;
-    if (!VirtualProtect(entry, sizeof(void *), PAGE_READWRITE, &old)) return false;
-    *orig = *entry;
-    *entry = hook;
-    DWORD ignored = 0;
-    VirtualProtect(entry, sizeof(void *), old, &ignored);
-    return true;
-}
-
-void restoreSlot(int slot, void *orig) {
-    void **entry = g.vtable + slot;
-    DWORD old = 0;
-    if (VirtualProtect(entry, sizeof(void *), PAGE_READWRITE, &old)) {
-        *entry = orig;
-        DWORD ignored = 0;
-        VirtualProtect(entry, sizeof(void *), old, &ignored);
-    }
-}
 
 // ------------------------------------------------------------------ janela do jogo (mouse/teclado)
 
@@ -248,9 +225,22 @@ bool isGameSwapChain(IDXGISwapChain *swap, HWND &hwnd) {
     return true;
 }
 
+// Painel aberto e nada na tela: o motivo vai para o log, uma vez so.
+void logRefusal(IDXGISwapChain *swap, const char *why) {
+    if (g.refusalLogged) return;
+    g.refusalLogged = true;
+    DXGI_SWAP_CHAIN_DESC desc{};
+    swap->GetDesc(&desc);
+    log::warn("Painel no jogo: nao desenhei (%s; janela %p, %ux%u).", why, static_cast<void *>(desc.OutputWindow),
+              desc.BufferDesc.Width, desc.BufferDesc.Height);
+}
+
 bool ensureImGui(IDXGISwapChain *swap) {
     ID3D11Device *dev = nullptr;
-    if (FAILED(swap->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void **>(&dev))) || !dev) return false;
+    if (FAILED(swap->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void **>(&dev))) || !dev) {
+        logRefusal(swap, "a swap chain nao e DirectX 11");
+        return false;
+    }
 
     if (g.imguiReady && (g.device != dev || g.swap != swap)) {
         // Outra swap chain: so a primeira valida e nossa. Dispositivo novo (troca de video): recomeca.
@@ -263,6 +253,7 @@ bool ensureImGui(IDXGISwapChain *swap) {
     if (!g.imguiReady) {
         HWND hwnd = nullptr;
         if (!isGameSwapChain(swap, hwnd)) {
+            logRefusal(swap, "nao e a janela do jogo");
             dev->Release();
             return false;
         }
@@ -310,6 +301,46 @@ bool ensureImGui(IDXGISwapChain *swap) {
     return true;
 }
 
+// Com o DirectInput o clique nao chega como mensagem na janela do jogo: le o botao direto. So manda quando
+// muda, para nao brigar com as mensagens quando elas chegam.
+void pollMouseButton() {
+    const int left = GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON;
+    const bool down = GetForegroundWindow() == g.hwnd && (GetAsyncKeyState(left) & 0x8000) != 0;
+    if (down == g.leftDown) return;
+    g.leftDown = down;
+    ImGui::GetIO().AddMouseButtonEvent(0, down);
+}
+
+// O jogo prende o cursor do Windows no centro da tela: quando ele le o mouse pelo DirectInput, o ponteiro do
+// painel e nosso. Chamada logo depois do NewFrame do backend, antes do NewFrame do ImGui.
+void feedMouse() {
+    input::MouseMotion motion;
+    if (!inputhook::takeMouse(motion)) {
+        pollMouseButton();
+        return;
+    }
+    ImGuiIO &io = ImGui::GetIO();
+    if (!g.ownCursor) {
+        g.ownCursor = true;
+        g.cursor = ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
+    }
+    g.cursor.x = std::clamp(g.cursor.x + static_cast<float>(motion.dx), 0.0f, io.DisplaySize.x - 1.0f);
+    g.cursor.y = std::clamp(g.cursor.y + static_cast<float>(motion.dy), 0.0f, io.DisplaySize.y - 1.0f);
+    g.clicks.insert(g.clicks.end(), motion.clicks.begin(), motion.clicks.end());
+
+    io.ClearEventsQueue(); // a posicao e os cliques que vieram do Windows nao valem
+    io.AddMousePosEvent(g.cursor.x, g.cursor.y);
+    if (motion.wheel != 0) io.AddMouseWheelEvent(0.0f, static_cast<float>(motion.wheel) / WHEEL_DELTA);
+    if (!g.clicks.empty()) { // uma mudanca por quadro: apertar e soltar no mesmo quadro nao viraria clique
+        g.leftDown = g.clicks.front();
+        g.clicks.pop_front();
+        io.AddMouseButtonEvent(0, g.leftDown);
+    }
+}
+
+// Lido pelo desvio do DirectInput, na thread do jogo: o painel esta na tela?
+bool blocksGameInput() { return Overlay::instance().isOpen() && g.imguiReady.load() && !g.shuttingDown.load(); }
+
 // Desenha o painel por cima do quadro, na thread de render. Sem objetos com destrutor (SEH fora).
 void renderFrame(IDXGISwapChain *swap) {
     std::lock_guard<std::recursive_mutex> lk(g.mtx);
@@ -328,6 +359,7 @@ void renderFrame(IDXGISwapChain *swap) {
 
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
+    feedMouse();
     ImGui::NewFrame();
     ui::draw(host->snapshot(), *host, g.uiCtx, g.fonts, g.fontScale);
     ImGui::Render();
@@ -393,11 +425,20 @@ bool renderSafe(IDXGISwapChain *swap, bool &cppException) {
 void flushPending() {
     std::lock_guard<std::recursive_mutex> lk(g.mtx);
     PanelHost *host = Overlay::instance().host();
+    inputhook::resetMouse();
+    g.ownCursor = false;
+    g.clicks.clear();
+    if (g.imguiReady && g.leftDown) { // fechou com o botao apertado: nao deixa preso para a proxima vez
+        g.leftDown = false;
+        ImGui::GetIO().AddMouseButtonEvent(0, false);
+    }
     if (g.imguiReady && host) ui::flush(*host, g.uiCtx);
 }
 
 void maybeRender(IDXGISwapChain *swap, UINT flags) {
-    if (g.failed.load() || g.shuttingDown.load() || (flags & DXGI_PRESENT_TEST)) return;
+    if (g.shuttingDown.load() || (flags & DXGI_PRESENT_TEST)) return;
+    if (g.lastFrameMs.exchange(GetTickCount64()) == 0) log::info("Painel no jogo: recebendo os quadros do jogo.");
+    if (g.failed.load()) return;
     if (!Overlay::instance().isOpen()) {
         if (g.wasOpen) {
             g.wasOpen = false;
@@ -440,51 +481,22 @@ HRESULT STDMETHODCALLTYPE present1Hook(IDXGISwapChain1 *swap, UINT sync, UINT fl
     return hr;
 }
 
-// ------------------------------------------------------------------ instalacao
+// Os outros plugins que desviam o DirectX (ex.: multiplayer) copiam o Present e so depois gravam o gancho
+// deles; se o nosso entrar no meio, o deles o apaga e o painel nunca desenha. Esperar resolve a ordem.
+constexpr DWORD kHookDelayMs = 10000;
+// O jogo desenha sem parar, ate no menu e na pausa: sem quadro por este tempo, o desvio nao esta valendo.
+constexpr unsigned long long kFrameTimeoutMs = 3000;
 
-// Cria uma swap chain descartavel (janela escondida) so para ler a vtable do dxgi.dll.
-void **findSwapChainVtable() {
-    WNDCLASSEXW wc{sizeof(wc)};
-    wc.lpfnWndProc = DefWindowProcW;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"TrailerSoundsDummyDx";
-    RegisterClassExW(&wc);
-    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", WS_OVERLAPPED, 0, 0, 16, 16, nullptr, nullptr,
-                                wc.hInstance, nullptr);
-    void **vtable = nullptr;
-    if (hwnd) {
-        DXGI_SWAP_CHAIN_DESC sd{};
-        sd.BufferCount = 1;
-        sd.BufferDesc.Width = 16;
-        sd.BufferDesc.Height = 16;
-        sd.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        sd.OutputWindow = hwnd;
-        sd.SampleDesc.Count = 1;
-        sd.Windowed = TRUE;
-        sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+DWORD hookDelayMs() {
+    wchar_t text[16] = {};
+    if (GetEnvironmentVariableW(ipc::kHookDelayEnv, text, 16) > 0) return static_cast<DWORD>(_wtoi(text));
+    return kHookDelayMs;
+}
 
-        IDXGISwapChain *sc = nullptr;
-        ID3D11Device *dev = nullptr;
-        ID3D11DeviceContext *ctx = nullptr;
-        D3D_FEATURE_LEVEL level{};
-        const D3D_DRIVER_TYPE types[] = {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP};
-        for (D3D_DRIVER_TYPE t : types) {
-            if (SUCCEEDED(D3D11CreateDeviceAndSwapChain(nullptr, t, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &sd,
-                                                        &sc, &dev, &level, &ctx))) {
-                break;
-            }
-        }
-        if (sc) {
-            vtable = *reinterpret_cast<void ***>(sc);
-            sc->Release();
-        }
-        if (ctx) ctx->Release();
-        if (dev) dev->Release();
-        DestroyWindow(hwnd);
-    }
-    UnregisterClassW(wc.lpszClassName, wc.hInstance);
-    return vtable;
+// Teste (fake_game --overlay): o painel abre sozinho assim que o desvio vale.
+bool openedByTest() {
+    wchar_t testMode[8] = {};
+    return GetEnvironmentVariableW(ipc::kOverlayTestEnv, testMode, 8) > 0 && testMode[0] == L'1';
 }
 
 } // namespace
@@ -513,26 +525,33 @@ void Overlay::configure(bool enabled, PanelHost *host) {
         log::warn("Painel no jogo: desligado no TruckersMP. Usando o app externo.");
         return;
     }
+    g.shuttingDown = false;
+    if (g.installed) { // o jogo recarregou o plugin: o desvio continuou no lugar
+        hooked_ = true;
+        log::info("Painel no jogo: desvio ja instalado, reaproveitado.");
+        if (openedByTest()) open_ = true;
+        return;
+    }
     installThread_ = std::thread([this] {
-        g.vtable = findSwapChainVtable();
-        if (!g.vtable) {
-            log::warn("Painel no jogo: nao achei a swap chain do DirectX 11 (o jogo esta em DX11?). "
+        for (DWORD left = hookDelayMs(); left > 0 && !g.shuttingDown.load(); left -= std::min<DWORD>(left, 50)) {
+            Sleep(std::min<DWORD>(left, 50));
+        }
+        if (g.shuttingDown.load()) return;
+        const presenthook::Installed done =
+            presenthook::install(&presentHook, &g.origPresent, &present1Hook, &g.origPresent1);
+        if (!done.present && !done.present1) {
+            log::warn("Painel no jogo: nao consegui instalar o desvio do Present (o jogo esta em DX11?). "
                       "Usando o app externo.");
             return;
         }
-        g.patchedPresent = patchSlot(kSlotPresent, reinterpret_cast<void *>(&presentHook),
-                                     reinterpret_cast<void **>(&g.origPresent));
-        g.patchedPresent1 = patchSlot(kSlotPresent1, reinterpret_cast<void *>(&present1Hook),
-                                      reinterpret_cast<void **>(&g.origPresent1));
-        if (!g.patchedPresent && !g.patchedPresent1) {
-            log::warn("Painel no jogo: nao consegui instalar o desvio do Present. Usando o app externo.");
-            return;
-        }
+        g.installed = true;
         hooked_ = true;
-        log::info("Painel no jogo: instalado (Present%s%s).", g.patchedPresent ? "" : " sem Present",
-                  g.patchedPresent1 ? " + Present1" : "");
-        wchar_t testMode[8] = {};
-        if (GetEnvironmentVariableW(ipc::kOverlayTestEnv, testMode, 8) > 0 && testMode[0] == L'1') open_ = true;
+        log::info("Painel no jogo: instalado (Present%s%s).", done.present ? "" : " sem Present",
+                  done.present1 ? " + Present1" : "");
+        if (!inputhook::install(&blocksGameInput)) {
+            log::warn("Painel no jogo: nao consegui bloquear o mouse/teclado do jogo (DirectInput).");
+        }
+        if (openedByTest()) open_ = true;
     });
 }
 
@@ -541,12 +560,10 @@ void Overlay::shutdown() {
     open_ = false;
     g.shuttingDown = true;
     if (installThread_.joinable()) installThread_.join();
-    if (g.vtable) {
-        if (g.patchedPresent) restoreSlot(kSlotPresent, reinterpret_cast<void *>(g.origPresent));
-        if (g.patchedPresent1) restoreSlot(kSlotPresent1, reinterpret_cast<void *>(g.origPresent1));
-    }
+    // O desvio fica (ver present_hook.h): com shuttingDown os hooks so repassam o quadro.
     hooked_ = false;
-    // Espera quem ainda estiver dentro dos nossos hooks (antes de a DLL sair da memoria).
+    started_ = false;
+    // Espera quem ainda estiver dentro dos nossos hooks (antes de o host ser destruido).
     for (int i = 0; i < 200 && g.inflight.load() > 0; ++i) Sleep(5);
     // Se um erro de SEH interrompeu o desenho com o mutex preso, nao trava o fechamento do jogo.
     std::unique_lock<std::recursive_mutex> lk(g.mtx, std::try_to_lock);
@@ -556,6 +573,15 @@ void Overlay::shutdown() {
         releaseImGui();
     }
     host_ = nullptr; // o host (AppBridge) pode ser destruido a partir daqui
+}
+
+bool Overlay::active() const {
+    if (!hooked_.load() || !enabled_.load() || blockedByMultiplayer()) return false;
+    const unsigned long long last = g.lastFrameMs.load();
+    if (last != 0 && GetTickCount64() - last < kFrameTimeoutMs) return true;
+    log::warn("Painel no jogo: os quadros do jogo nao chegam (outro programa regravou o Present?). "
+              "Usando o app externo.");
+    return false;
 }
 
 void Overlay::toggle() {

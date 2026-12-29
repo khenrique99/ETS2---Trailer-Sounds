@@ -50,7 +50,7 @@ O **Trailer Sounds** é o antigo **Airbrake Audio** com novo nome (agora também
 
 ## Como usar
 
-- **Ctrl + =** dentro do jogo abre o painel **por cima da imagem do jogo**, sem tirar o jogo de primeiro plano.
+- **Ctrl + Q** dentro do jogo abre o painel **por cima da imagem do jogo**, sem tirar o jogo de primeiro plano.
   Precisa do ETS2 em **DirectX 11** (o padrão). Com o painel aberto, mouse e teclado vão só para ele e o jogo
   continua rodando atrás (dá para frear e ouvir o ajuste). **Esc**, **Fechar** ou o mesmo atalho fecham.
 - O painel mostra ao vivo o pedal, a velocidade, o tempo de freada e o som que está tocando.
@@ -62,7 +62,7 @@ O **Trailer Sounds** é o antigo **Airbrake Audio** com novo nome (agora também
   janela separada **TrailerSounds.exe** (com **Configurações** para trocar o atalho e **Demonstração**, que simula
   freadas sem o jogo aberto). Se o painel dentro do jogo não conseguir instalar (jogo fora do DirectX 11), o plugin
   abre o `TrailerSounds.exe` sozinho. No **TruckersMP** o painel dentro do jogo fica desligado.
-- O atalho padrão (**Ctrl + =**) convive com o do [Trailer Control](https://github.com/khenrique99/ETS2---Trailer-Control) (**Ctrl + -**).
+- O atalho padrão (**Ctrl + Q**) convive com o do [Trailer Control](https://github.com/khenrique99/ETS2---Trailer-Control) (**Ctrl + -**).
 
 Para usar seus próprios sons, coloque arquivos WAV PCM 16 bits (mono ou estéreo) em `plugins\trailer_sounds` e
 ajuste `file=` (temperatura alta) e `file_low=` (temperatura baixa) em `[brake]` e `file=` em `[air_release]`.
@@ -86,8 +86,8 @@ e aponte `file=` em `[blinker]`. O som sai pelo mesmo motor de áudio do freio, 
 
 O plugin só **lê** o pedal de freio, a velocidade, as luzes da seta e o engate do reboque pelo Telemetry SDK oficial da SCS e toca áudio. Não altera
 temperatura do freio, força de frenagem nem física, e não lê nem modifica a memória do jogo. O painel dentro do
-jogo desenha por cima do quadro desviando o `Present` do DirectX 11 (a tabela de funções do `dxgi.dll`, no processo
-do jogo); nenhum código do `eurotrucks2.exe` é alterado. Convive com plugins de
+jogo desenha por cima do quadro desviando o `Present` do DirectX 11 (o código do `dxgi.dll` no processo do jogo, com a
+biblioteca MinHook, como outros overlays fazem); nenhum código do `eurotrucks2.exe` é alterado. Convive com plugins de
 aquecimento de freio. Se outro plugin também toca sons de freio, os dois tocam ao mesmo tempo: desative o som na
 configuração do outro plugin em vez de apagar os arquivos dele.
 

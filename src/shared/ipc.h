@@ -37,6 +37,8 @@ constexpr const wchar_t *kFolderName = L"ETS2TrailerSounds";
 constexpr const wchar_t *kFolderOverrideEnv = L"TRAILER_SOUNDS_IPC_DIR";
 // So para teste (fake_game --overlay): com "1" o painel dentro do jogo abre sozinho ao instalar.
 constexpr const wchar_t *kOverlayTestEnv = L"TRAILER_SOUNDS_OVERLAY_TEST";
+// So para teste: troca a espera antes de instalar o desvio do Present (milissegundos).
+constexpr const wchar_t *kHookDelayEnv = L"TRAILER_SOUNDS_HOOK_DELAY_MS";
 constexpr const wchar_t *kStatusFile = L"status.json";
 constexpr const wchar_t *kCommandFile = L"command.txt";
 
