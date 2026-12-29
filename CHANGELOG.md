@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ### Desempenho / Performance
 
+- **Som do freio de temperatura alta com 7 s** (antes 37 s): o download fica cerca de 5 MB menor. A entrada continua a mesma e o loop repete do segundo 2 ao 7, com a emenda suavizada.
+  / **High temperature brake sound is now 7 s** (was 37 s): the download is about 5 MB smaller. Same intro; the loop repeats from second 2 to 7, with a smoothed seam.
 - **Mudar o Ganho não trava mais o jogo**: o recálculo dos sons (milhões de amostras) saía na thread do jogo a cada passo do controle. Agora roda em outra thread e a troca é feita quando termina; o freio ainda cala um instante e volta com o ganho novo.
   / **Changing Gain no longer freezes the game**: the sound recalculation (millions of samples) used to run on the game thread at every step of the control. It now runs on another thread and the swap happens when it finishes; the brake still goes quiet for a moment and returns with the new gain.
 - **Sons carregam em segundo plano**, sem segurar a abertura do jogo; o resultado vai para o log (`Sons carregados em N ms`).
@@ -31,8 +33,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 - Código reorganizado em camadas (domain, application, infrastructure, presentation), sem mudança de comportamento.
   / Code reorganized in layers, with no behavior change.
-- Só o carregamento ficou assíncrono: se o freio for apertado enquanto os sons ainda carregam, o som entra assim que ficarem prontos. Todos os sons e ajustes seguem iguais. Falta medir/ouvir no ETS2 (roteiro: itens 34 a 41).
-  / Only loading became asynchronous: if the brake is pressed while the sounds are still loading, the sound comes in as soon as they are ready. All sounds and settings are unchanged. Still to be measured/heard in ETS2 (test script: items 34 to 41).
+- Só o carregamento ficou assíncrono: se o freio for apertado enquanto os sons ainda carregam, o som entra assim que ficarem prontos. Os ajustes seguem iguais. Falta medir/ouvir no ETS2 (roteiro: itens 34 a 41).
+  / Only loading became asynchronous: if the brake is pressed while the sounds are still loading, the sound comes in as soon as they are ready. Settings are unchanged. Still to be measured/heard in ETS2 (test script: items 34 to 41).
 
 ## [1.0.0] - 2026-12-04
 
