@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
 ### Desempenho / Performance
 
 - **Som do freio de temperatura alta com 7 s** (antes 37 s): o download fica cerca de 5 MB menor. A entrada continua a mesma e o loop repete do segundo 2 ao 7, com a emenda suavizada.
