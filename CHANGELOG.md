@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-29
+
 ### Mudou / Changed
 
 - **Atalho padrão agora é Ctrl + Q** (era Ctrl + =). Quem extrai o zip por cima recebe o `.ini` novo; para manter o antigo, use `hotkey=CTRL+PLUS`. O ETS2 usa a tecla Q em algumas ações (ex.: estacionamento rápido), que podem disparar junto.
