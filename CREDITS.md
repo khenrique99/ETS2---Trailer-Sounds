@@ -37,10 +37,10 @@ modeled from spectral measurements of a reference recording; no audio was copied
 ## Software de terceiros / Third-party software
 
 O plugin se comunica com o jogo pela interface pública do SDK de telemetria da SCS Software.
-`src/scs_sdk_min.h` redeclara apenas as partes necessárias.
+`src/infrastructure/scs_sdk_min.h` redeclara apenas as partes necessárias.
 
 The plugin talks to the game through the public SCS Software telemetry SDK interface.
-`src/scs_sdk_min.h` re-declares only the parts it needs.
+`src/infrastructure/scs_sdk_min.h` re-declares only the parts it needs.
 
 Este projeto não é afiliado nem endossado pela SCS Software. "Euro Truck Simulator" e
 "American Truck Simulator" são marcas da SCS Software.

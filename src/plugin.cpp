@@ -8,16 +8,17 @@
 //   BrakeSounds (logica)  ->  AudioEngine (XAudio2)
 //   BlinkerAlarm (logica) ->  AudioEngine (alarme sonoro da seta)
 //   AppBridge (thread)    <->  painel dentro do jogo (Overlay) ou TrailerSounds.exe (status.json / command.txt)
-#include "app_bridge.h"
-#include "app_launcher.h"
-#include "audio_engine.h"
-#include "blinker_alarm.h"
-#include "brake_sounds.h"
-#include "config.h"
-#include "legacy_install.h"
-#include "log.h"
-#include "overlay/overlay.h"
-#include "scs_sdk_min.h"
+#include "infrastructure/app_bridge.h"
+#include "infrastructure/config_file.h"
+#include "infrastructure/app_launcher.h"
+#include "infrastructure/audio_engine.h"
+#include "domain/blinker_alarm.h"
+#include "domain/brake_sounds.h"
+#include "domain/config.h"
+#include "infrastructure/legacy_install.h"
+#include "infrastructure/log.h"
+#include "presentation/overlay/overlay.h"
+#include "infrastructure/scs_sdk_min.h"
 #include "shared/ipc.h"
 #include "version.h"
 

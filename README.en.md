@@ -96,7 +96,7 @@ own configuration instead of deleting its files.
 ### Build
 
 Requires Visual Studio 2022 or Build Tools (Desktop C++); CMake ships with it. **No SCS SDK download needed**
-(`src/scs_sdk_min.h` declares only what is used). The panel's [Dear ImGui](https://github.com/ocornut/imgui) (MIT,
+(`src/infrastructure/scs_sdk_min.h` declares only what is used). The panel's [Dear ImGui](https://github.com/ocornut/imgui) (MIT,
 v1.91.9) is downloaded by CMake on the first configure (needs internet and `git`); it is not in the repository.
 
 ```powershell

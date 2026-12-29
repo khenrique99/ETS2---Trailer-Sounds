@@ -1,19 +1,20 @@
 // Testes que rodam sem o jogo: WAV, configuracao, logica do freio, protocolo, atalho e modelo do app.
 // Uso: ctest -C Release  (ou rodar aa_tests.exe direto)
-#include "blinker_alarm.h"
-#include "brake_sounds.h"
-#include "command_inbox.h"
-#include "config.h"
+#include "domain/blinker_alarm.h"
+#include "infrastructure/config_file.h"
+#include "domain/brake_sounds.h"
+#include "application/command.h"
+#include "domain/config.h"
 #include "json.h"
-#include "legacy_install.h"
+#include "infrastructure/legacy_install.h"
 #include "model.h"
-#include "settings_commands.h"
+#include "application/settings_commands.h"
 #include "shared/hotkey_combo.h"
 #include "shared/ini_edit.h"
 #include "shared/ipc.h"
-#include "status_writer.h"
+#include "infrastructure/status_writer.h"
 #include "texts.h"
-#include "wav.h"
+#include "domain/wav.h"
 
 #include <algorithm>
 #include <cmath>
@@ -103,7 +104,7 @@ void testWav() {
     aa::Wav wav;
     std::string err;
     CHECK(aa::parseWav(w, wav, err));
-    CHECK(wav.frames == 4 && wav.format.nChannels == 1 && wav.format.nSamplesPerSec == 8000);
+    CHECK(wav.frames == 4 && wav.channels == 1 && wav.sampleRate == 8000);
     CHECK(approx(wav.seconds(), 4.0 / 8000.0, 1e-9));
 
     std::vector<uint8_t> bad = w;
@@ -406,7 +407,7 @@ void testBlinkerAlarm() {
 
     // apito embutido: mono 16 bits, ~0,35 s, nunca estoura e tem som de verdade
     const aa::Wav beep = aa::makeBlinkerBeep();
-    CHECK(beep.format.nChannels == 1 && beep.format.wBitsPerSample == 16 && beep.format.nSamplesPerSec == 44100);
+    CHECK(beep.channels == 1 && beep.sampleRate == 44100);
     CHECK(beep.frames == beep.samples.size() && approx(beep.seconds(), 0.35, 0.005));
     int peak = 0;
     for (int16_t s : beep.samples) peak = std::max(peak, std::abs(static_cast<int>(s)));

@@ -96,7 +96,7 @@ configuração do outro plugin em vez de apagar os arquivos dele.
 ### Compilar
 
 Requisitos: Visual Studio 2022 ou Build Tools (C++ desktop); o CMake vem junto. **Não precisa baixar o SCS SDK**
-(`src/scs_sdk_min.h` declara só o que é usado). O [Dear ImGui](https://github.com/ocornut/imgui) (MIT, v1.91.9) do
+(`src/infrastructure/scs_sdk_min.h` declara só o que é usado). O [Dear ImGui](https://github.com/ocornut/imgui) (MIT, v1.91.9) do
 painel é baixado pelo CMake na primeira configuração (precisa de internet e do `git`); não fica no repositório.
 
 ```powershell
@@ -126,17 +126,11 @@ Protocolo em [src/shared/ipc.h](src/shared/ipc.h).
 
 ```
 src/
-  plugin.cpp            entradas scs_telemetry_*; liga os componentes
-  brake_sounds.*        lógica do freio e da saída de ar (sem Windows: testável)
-  blinker_alarm.*       alarme sonoro da seta: quando apitar e o apito embutido (sem Windows: testável)
-  sound_output.h        interface de saída de som (ISoundOutput)
-  audio_engine.*        XAudio2: toca os WAV
-  wav.*                 leitura de WAV e ganho com limitador
-  config.*              trailer_sounds.ini (tabela única de ajustes)
-  app_bridge.*          thread: command.txt, comandos do painel, status.json, atalho
-  settings_commands.*   o que cada comando da tela faz
-  command_inbox.* status_writer.* hotkeys.* app_launcher.* log.*
-  overlay/              painel dentro do jogo: desvio do Present (DX11) e desenho (Dear ImGui)
+  plugin.cpp            ponto de entrada do plugin; liga os componentes
+  domain/               regras do freio, da seta e dos ajustes (sem Windows: testável)
+  application/          comandos da tela e casos de uso
+  infrastructure/       áudio (XAudio2), arquivos, atalhos e log
+  presentation/overlay/ painel dentro do jogo: desvio do Present (DX11) e desenho (Dear ImGui)
   shared/               protocolo plugin <-> tela, edição de .ini, atalhos
 app/                    TrailerSounds.exe (Win32 + GDI+): main, ui, model, texts, settings, prefs
 tests/                  testes + jogo falso

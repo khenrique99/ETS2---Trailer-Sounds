@@ -4,7 +4,7 @@
 //      fake_game <caminho da trailer_sounds.dll> --overlay <foto.bmp> [--mouse]   (painel dentro do jogo; precisa de tela;
 //        --mouse leva o cursor real ate os controles por uns instantes)
 #include "json.h"
-#include "scs_sdk_min.h"
+#include "infrastructure/scs_sdk_min.h"
 #include "shared/ipc.h"
 
 #include <windows.h>
