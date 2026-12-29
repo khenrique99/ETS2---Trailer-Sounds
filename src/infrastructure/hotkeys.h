@@ -9,7 +9,7 @@ namespace aa {
 
 // Le o teclado numa thread propria e chama o callback quando o atalho e apertado com a janela
 // do jogo em foco. Os modificadores precisam bater exatamente (Ctrl + - do Trailer Control
-// nao dispara Ctrl + =, e vice-versa). O callback roda nessa thread.
+// nao dispara Ctrl + Q, e vice-versa). O callback roda nessa thread.
 class HotkeyListener {
 public:
     using Callback = std::function<void()>;

@@ -49,7 +49,7 @@ A **sound** plugin for **Euro Truck Simulator 2** (and ATS) with an **in-game pa
 
 ## Usage
 
-- **Ctrl + =** in game opens the panel **over the game image**, without taking the game out of the foreground.
+- **Ctrl + Q** in game opens the panel **over the game image**, without taking the game out of the foreground.
   It needs ETS2 on **DirectX 11** (the default). While it is open, mouse and keyboard go only to the panel and the
   game keeps running behind it (you can brake and hear the change). **Esc**, **Close** or the same shortcut closes it.
 - The panel shows the pedal, speed, brake time and the sound playing, live.
@@ -61,7 +61,7 @@ A **sound** plugin for **Euro Truck Simulator 2** (and ATS) with an **in-game pa
   separate **TrailerSounds.exe** window (with **Settings** to change the shortcut and **Demo**, which simulates brake
   applications without the game running). If the in-game panel cannot install (game not on DirectX 11), the plugin
   opens `TrailerSounds.exe` by itself. On **TruckersMP** the in-game panel is turned off.
-- The default shortcut (**Ctrl + =**) coexists with [Trailer Control](https://github.com/khenrique99/ETS2---Trailer-Control) (**Ctrl + -**).
+- The default shortcut (**Ctrl + Q**) coexists with [Trailer Control](https://github.com/khenrique99/ETS2---Trailer-Control) (**Ctrl + -**).
 
 To use your own sounds, put 16-bit PCM WAV files (mono or stereo) in `plugins\trailer_sounds` and set `file=` in
 `[brake]` (`file=` high temperature, `file_low=` low temperature) and `file=` in `[air_release]`. For the brake loops,
@@ -86,8 +86,8 @@ it is now here (there, `alarme_seta` was removed).
 
 The plugin only **reads** the brake pedal, speed, the turn-signal lamps and the trailer coupling through the official SCS Telemetry SDK and plays audio. It does not
 change brake temperature, braking force or physics, and it does not read or patch game memory. The in-game panel draws
-over the frame by detouring DirectX 11's `Present` (the function table of `dxgi.dll`, inside the game process); no
-`eurotrucks2.exe` code is modified. It coexists with
+over the frame by detouring DirectX 11's `Present` (the code of `dxgi.dll` inside the game process, with the MinHook
+library, as other overlays do); no `eurotrucks2.exe` code is modified. It coexists with
 brake-heating plugins. If another plugin also plays brake sounds, both play at once: turn the sound off in that plugin's
 own configuration instead of deleting its files.
 

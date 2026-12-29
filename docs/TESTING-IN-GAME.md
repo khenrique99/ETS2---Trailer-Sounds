@@ -19,11 +19,11 @@ Record each result and paste it in the PR. Game: ETS2 1.62.x, Steam, 64-bit.
 | 3 | Brake for only ~0.6 s and release | Quieter air release, cut early | |
 | 4 | Brake while stopped (< 3 km/h) | No squeal | |
 | 5 | Pause with the brake pressed | Instant silence; normal again after resuming | |
-| 6 | Press **Ctrl + =** in game | The panel opens **inside the game**, over the image, and the game dims behind it | |
+| 6 | Press **Ctrl + Q** in game | The panel opens **inside the game**, over the image, and the game dims behind it | |
 | 7 | In the panel, drag "Maximum volume" while braking | Volume changes immediately | |
 | 8 | Change **Gain** and release the control | Sounds stop for a moment, then return with the new gain | |
 | 9 | **Save** and restart the game | Values kept, `.ini` comments preserved | |
-| 10 | **Esc**, **Close** and **Ctrl + =** (once each) | The panel closes; the mouse turns the camera again; no key stays "stuck" | |
+| 10 | **Esc**, **Close** and **Ctrl + Q** (once each) | The panel closes; the mouse turns the camera again; no key stays "stuck" | |
 | 11 | Change `hotkey` under `[ui]` in the `.ini`, restart the game | The new shortcut opens the panel | |
 | 12 | Open the panel with the game in **fullscreen**, **windowed** and **borderless**; change the resolution | Shows in all three; its size follows the resolution | |
 | 13 | Coexists with Trailer Control (**Ctrl + -**) | Each shortcut opens only its own panel | |
@@ -35,11 +35,11 @@ Record each result and paste it in the PR. Game: ETS2 1.62.x, Steam, 64-bit.
 | 19 | Brake ~6 s only below 65% and release | **No** air release | |
 | 20 | Brake above 65% for ~1 s and release | **No** air release | |
 | 21 | Brake above 65% for over 2 s and release | Air release plays | |
-| 22 | With the panel open, move the mouse and press game keys (W, A, S, D, the game's arrows) | The panel cursor follows the mouse; the truck and camera do not react | |
+| 22 | With the panel open, move the mouse and press game keys (W, A, S, D, the game's arrows) | The panel pointer moves freely (it does not snap back to the center); click, drag and wheel work; the truck and camera do not react | |
 | 23 | Panel open: **↑ ↓** pick a setting, **← →** change the value, **Tab** switches tab, **Ctrl + S** saves | Same as the mouse; the picked setting is highlighted | |
 | 24 | With the panel open, brake and listen while changing "Maximum volume" and "High-temperature sound from" | The sound changes live; the panel shows pedal, speed and the sound playing | |
 | 25 | **EN/PT** button in the panel; close and reopen | The language is remembered (it also applies to `TrailerSounds.exe`) | |
-| 26 | `mode = external` under `[ui]` in the `.ini`; restart and press **Ctrl + =** | The separate `TrailerSounds.exe` window opens, as before | |
+| 26 | `mode = external` under `[ui]` in the `.ini`; restart and press **Ctrl + Q** | The separate `TrailerSounds.exe` window opens, as before | |
 | 27 | With a trailer coupled, turn on the turn signal (and the hazards) | One beep each time the lamp lights; turning the signal off stops it | |
 | 28 | With no trailer coupled, turn on the turn signal | No beep | |
 | 29 | With the signal on, uncouple the trailer | The beep stops at once | |
@@ -52,9 +52,10 @@ Record each result and paste it in the PR. Game: ETS2 1.62.x, Steam, 64-bit.
 | 36 | With the panel open, brake and **drag Gain** back and forth | The game **does not stutter** (no FPS drop at each step); the brake goes quiet for a moment and returns with the new gain, louder or quieter | |
 | 37 | With the in-game panel and **without** opening `TrailerSounds.exe`, play for ~2 minutes and check the modified date of `Documents\ETS2TrailerSounds\status.json` | The date **does not change** during play (only when adjusting settings) | |
 | 38 | Open `TrailerSounds.exe` while the game is running | It shows the plugin connected and live metrics in under 1 s; when the app closes, `status.json` stops being rewritten | |
-| 39 | Press **Ctrl + =** several times, including a very quick tap | The panel opens and closes on every tap | |
+| 39 | Press **Ctrl + Q** several times, including a very quick tap | The panel opens and closes on every tap | |
 | 40 | Long hard brake and release (air release), then a light brake with a steady pedal | Same sound and feel as before: no volume steps or cuts when moving the pedal | |
 | 41 | Task Manager: memory of `eurotrucks2.exe` with the plugin on (compare with 1.0.0) | About 10 MB less than 1.0.0 (informational) | |
+| 42 | With the **Steam overlay** on and your other on-screen plugins (e.g. multiplayer), `mode=game`: enter the profile, drive 2 minutes, open and close the panel (**Ctrl + Q**) and the Steam overlay (**Shift + Tab**) | The game **does not close**; both panels open and close | |
 
 > **Turn-signal alarm:** the logic (when to beep, preview, settings) was tested without the game; the channel names
 > (`truck.light.lblinker`/`rblinker`, `trailer.0.connected`) and the sound in-game have **not been heard in ETS2** yet.

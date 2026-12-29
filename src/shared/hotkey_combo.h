@@ -12,8 +12,8 @@ struct Combo {
     bool valid() const { return vk != 0; }
 };
 
-// Atalho padrao: Ctrl + = (o Trailer Control usa Ctrl + -, ao lado).
-constexpr const char *kDefault = "CTRL+PLUS";
+// Atalho padrao: Ctrl + Q (o Trailer Control usa Ctrl + -).
+constexpr const char *kDefault = "CTRL+Q";
 
 // "CTRL+SHIFT+F9" -> Combo. Aceita tambem os nomes da 1.x (KeyboardEvent.code: "Minus", "KeyP"...).
 bool parse(const std::string &text, Combo &out);

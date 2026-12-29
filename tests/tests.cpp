@@ -7,6 +7,7 @@
 #include "domain/config.h"
 #include "json.h"
 #include "infrastructure/legacy_install.h"
+#include "presentation/overlay/input_filter.h"
 #include "model.h"
 #include "application/settings_commands.h"
 #include "shared/hotkey_combo.h"
@@ -179,7 +180,7 @@ void testWav() {
 
 void testConfig() {
     const aa::Config d;
-    CHECK(approx(d.boostDb, 6.0) && d.hotkey == "CTRL+PLUS" && d.appEnabled);
+    CHECK(approx(d.boostDb, 6.0) && d.hotkey == "CTRL+Q" && d.appEnabled);
 
     aa::Config c = aa::configFromIni("");
     CHECK(approx(c.boostDb, 6.0)); // ausente -> padrao
@@ -219,7 +220,7 @@ void testConfig() {
     CHECK(c.hotkey == "Minus");                    // formato antigo ainda vale
 
     c = aa::configFromIni("[ui]\nhotkey=banana\n");
-    CHECK(c.hotkey == "CTRL+PLUS");                // invalido -> padrao
+    CHECK(c.hotkey == "CTRL+Q");                   // invalido -> padrao
 
     // painel: dentro do jogo por padrao; "external" (ou "externo") volta para o TrailerSounds.exe
     CHECK(d.inGamePanel && aa::configFromIni("").inGamePanel);
@@ -745,7 +746,35 @@ void testIni() {
 
 } // namespace
 
+// Com o painel aberto o jogo so pode receber os "soltou" (senao o botao ou a tecla fica preso nele).
+void testInputFilter() {
+    struct Event {
+        std::uint32_t offset, value, time;
+    };
+    // mouse: movimento (0 e 4), roda (8), apertar botao (12), soltar botao (13)
+    Event mouse[] = {{0, 5, 1}, {4, 0, 2}, {8, 120, 3}, {12, 0x80, 4}, {13, 0, 5}};
+    CHECK(aa::input::keepReleases(mouse, sizeof(Event), 5, true) == 1);
+    CHECK(mouse[0].offset == 13 && mouse[0].time == 5);
+    // teclado: toda entrada e tecla, mesmo as de deslocamento pequeno
+    Event keys[] = {{2, 0x80, 1}, {3, 0, 2}, {17, 0x80, 3}, {30, 0, 4}};
+    CHECK(aa::input::keepReleases(keys, sizeof(Event), 4, false) == 2);
+    CHECK(keys[0].offset == 3 && keys[1].offset == 30);
+    CHECK(aa::input::keepReleases(keys, sizeof(Event), 0, false) == 0);
+
+    // o ponteiro do painel: soma os eixos e guarda cada mudanca do botao principal, na ordem
+    Event moves[] = {{0, 5, 1},  {4, static_cast<std::uint32_t>(-3), 2}, {0, 2, 3}, {12, 0x80, 4},
+                     {12, 0, 5}, {13, 0x80, 6},                          {8, 120, 7}};
+    aa::input::MouseMotion motion;
+    bool held = false;
+    aa::input::track(motion, held, moves, sizeof(Event), 7, 12);
+    CHECK(motion.dx == 7 && motion.dy == -3 && motion.wheel == 120 && !held);
+    CHECK(motion.clicks.size() == 2 && motion.clicks[0] && !motion.clicks[1]);
+    aa::input::press(motion, held, false); // ja solto: nao repete
+    CHECK(motion.clicks.size() == 2);
+}
+
 int main() {
+    testInputFilter();
     testWav();
     testConfig();
     testHotkeys();

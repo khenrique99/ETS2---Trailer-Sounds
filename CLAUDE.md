@@ -88,10 +88,16 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
 
 ### 1.5 Escopo e segurança
 - O plugin **só lê** telemetria (pedal, velocidade, lâmpadas da seta, engate do reboque) e toca áudio. Nada de ler/escrever memória do jogo.
-- Única exceção de "mexer em algo do processo": o painel dentro do jogo troca os ponteiros `Present`/`Present1` da
-  vtable do `IDXGISwapChain` (no `dxgi.dll`) e subclassa a janela do jogo, só enquanto o painel existe. Nunca
-  patch no `eurotrucks2.exe`, nunca ler/escrever memória do jogo. Desligado no **TruckersMP** (risco de banimento) e
-  desfeito no `scs_telemetry_shutdown`. Se não instalar (jogo fora do DX11), cai no `TrailerSounds.exe`.
+- Única exceção de "mexer em algo do processo": o painel dentro do jogo desvia o código de `Present`/`Present1` do
+  `dxgi.dll` com o MinHook (`presentation/overlay/present_hook.*`) e subclassa a janela do jogo. **Nunca trocar o
+  ponteiro da vtable**: o overlay do Steam desvia a função nova e os dois entram em loop até estourar a pilha (crash da
+  1.0.1). O desvio instalado não é removido (a DLL fica na memória até o jogo fechar); no `scs_telemetry_shutdown` os
+  hooks passam a só repassar o quadro. A instalação espera 10 s depois do init: outro plugin que desvia o DirectX
+  (ex.: multiplayer) grava o gancho dele com atraso e apagaria o nosso. Nunca patch no `eurotrucks2.exe`, nunca ler/escrever memória do jogo. Desligado
+  no **TruckersMP** (risco de banimento). Com o painel aberto, `input_hook.*` desvia `GetDeviceState`/`GetDeviceData`
+  do `dinput8.dll` para o jogo não receber mouse nem teclado (o ETS2 lê pelo DirectInput); volante e pedais passam. Se não instalar (jogo fora do DX11), cai no `TrailerSounds.exe`.
+- MinHook (BSD 2-Clause, aprovado pelo Kelvin) vem por `FetchContent` (tag fixa), como o ImGui; a licença vai em
+  `THIRD-PARTY-NOTICES.txt`.
 - Dear ImGui (MIT) vem por `FetchContent` (tag fixa), não é versionado; a licença vai em `THIRD-PARTY-NOTICES.txt`
   dentro do zip da release.
 - Nunca versionar binários do jogo nem áudio sem direito de redistribuição (`assets/private/` é ignorado).
@@ -124,7 +130,7 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
 - Painel dentro do jogo: os hooks e o ImGui rodam na **thread de render**, nunca na do jogo. O painel só fala com o
   plugin por `PanelHost` (`snapshot()` e `submit()`, implementados pelo `AppBridge` com mutex curto); comandos do
   painel entram na fila da ponte (seq 0) e passam pela mesma `interpretCommand` do `command.txt`. O `Overlay` é
-  alocado no heap e nunca destruído; `shutdown()` desfaz hooks e espera quem estiver dentro deles antes de a DLL e a ponte saírem.
+  alocado no heap e nunca destruído; `shutdown()` passa os hooks para o modo de só repassar e espera quem estiver dentro deles antes de a ponte sair.
 - `AudioEngine` tem thread própria: carrega os WAV e abre o dispositivo na partida e recalcula o ganho (`boost_db`) relendo o WAV do disco (sem cópia "crua" na memória). A thread do jogo só chama `requestBoost` / `boostReady` / `commitBoost` (`ISoundOutput`) e nunca espera o cálculo; `BrakeSounds::update` para as vozes e troca os buffers só quando está pronto. Antes de o som carregar, os métodos do motor não fazem nada.
 - O volume do freio só vai ao `ISoundOutput` quando muda (degrau de 0,002): cada chamada toma o lock do XAudio2.
 
@@ -143,7 +149,7 @@ reiniciando o jogo (a tela não mostra). O teste `testJsonAndModel` falha se a t
 - `[ui] mode = game | external` escolhe o painel dentro do jogo (padrão) ou o app externo. Textos (PT/EN) e rótulos dos
   ajustes vêm de `app/texts.cpp` para os dois; idioma e aba ficam em `app.ini` (`app/prefs.*`), compartilhados.
 - O painel monta os controles a partir de `floatFields()` + `fieldMetas()`: ajuste novo aparece nele sem código extra.
-- O atalho padrão é **Ctrl + =**; o Trailer Control usa **Ctrl + -**. Não colidir.
+- O atalho padrão é **Ctrl + Q**; o Trailer Control usa **Ctrl + -**. Não colidir.
 
 ### 2.5 Testes
 - `aa_tests` (lógica pura) e `plugin_selftest` (jogo falso carregando a DLL real) rodam em `scripts/build.ps1`.
@@ -167,7 +173,7 @@ src/
   application/          command, settings_commands (comando -> efeito), panel_host (porta do painel)
   infrastructure/       audio_engine (XAudio2; carga e ganho em thread própria), wav_file, config_file (.ini), app_bridge (thread),
                         command_inbox, status_writer, hotkeys, app_launcher, log, legacy_install, scs_sdk_min
-  presentation/overlay/ painel dentro do jogo: overlay.* (hook do Present DX11), overlay_ui.* (ImGui)
+  presentation/overlay/ painel dentro do jogo: present_hook.* (desvio do Present DX11, MinHook), overlay.* (painel), overlay_ui.* (ImGui)
   shared/               ipc.h, ini_edit, hotkey_combo (infraestrutura comum ao plugin e ao app)
 app/                    janela externa (presentation): main, ui, model, texts, settings, prefs, json
 tests/                  tests.cpp, fake_game.cpp

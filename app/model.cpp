@@ -140,7 +140,7 @@ DemoSource::DemoSource() : startedAt_(GetTickCount64()) {
     sim_.fileFound = true;
     sim_.connected = true;
     sim_.pluginVersion = L"demo";
-    sim_.appHotkey = L"CTRL+PLUS";
+    sim_.appHotkey = L"CTRL+Q";
     sim_.fields.assign(std::begin(kDemoFields), std::end(kDemoFields));
     saved_ = sim_.fields;
 }

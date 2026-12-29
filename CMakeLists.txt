@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 # Versao unica em src/version.h
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h" AA_VERSION_LINE REGEX "define TRAILER_SOUNDS_VERSION \"")
 string(REGEX MATCH "[0-9]+\.[0-9]+\.[0-9]+" AA_VERSION "${AA_VERSION_LINE}")
-project(trailer_sounds VERSION ${AA_VERSION} LANGUAGES CXX RC)
+project(trailer_sounds VERSION ${AA_VERSION} LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -76,6 +76,16 @@ target_compile_definitions(imgui_aa PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SE
     IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS)
 target_link_libraries(imgui_aa PUBLIC d3d11 dxgi dwmapi)
 
+# ---------------------------------------------------------------- MinHook (desvio do Present)
+# MinHook (BSD 2-Clause), baixado no configure; nao e versionado.
+# A CMP0091 faz o projeto antigo dele respeitar o runtime estatico escolhido acima.
+set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
+FetchContent_Declare(minhook
+    GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git
+    GIT_TAG v1.3.4
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(minhook)
+
 # ---------------------------------------------------------------- plugin (DLL do jogo)
 # Usa src/infrastructure/scs_sdk_min.h: nao precisa baixar o SCS SDK.
 add_library(trailer_sounds SHARED
@@ -87,12 +97,14 @@ add_library(trailer_sounds SHARED
     src/infrastructure/hotkeys.cpp
     src/presentation/overlay/overlay.cpp
     src/presentation/overlay/overlay_ui.cpp
+    src/presentation/overlay/present_hook.cpp
+    src/presentation/overlay/input_hook.cpp
     app/prefs.cpp
     app/texts.cpp
     src/exports.def
 )
 aa_target_defaults(trailer_sounds)
-target_link_libraries(trailer_sounds PRIVATE aa_core imgui_aa xaudio2 ole32 shell32 user32)
+target_link_libraries(trailer_sounds PRIVATE aa_core imgui_aa minhook dinput8 dxguid xaudio2 ole32 shell32 user32)
 set_target_properties(trailer_sounds PROPERTIES PREFIX "")
 
 # .ini e sons ao lado da DLL (mesmo layout da pasta plugins do jogo)
@@ -135,6 +147,6 @@ add_test(NAME aa_tests COMMAND aa_tests)
 # "Jogo falso": carrega a DLL real pelo SDK, simula o pedal e conversa como o app.
 add_executable(fake_game tests/fake_game.cpp app/json.cpp)
 aa_target_defaults(fake_game)
-target_link_libraries(fake_game PRIVATE shell32 ole32 user32 gdi32 d3d11 dxgi)
+target_link_libraries(fake_game PRIVATE minhook dinput8 dxguid shell32 ole32 user32 gdi32 d3d11 dxgi)
 add_dependencies(fake_game trailer_sounds)
 add_test(NAME plugin_selftest COMMAND fake_game "$<TARGET_FILE:trailer_sounds>" --selftest)

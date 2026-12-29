@@ -12,6 +12,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+### Mudou / Changed
+
+- **Atalho padrão agora é Ctrl + Q** (era Ctrl + =). Quem extrai o zip por cima recebe o `.ini` novo; para manter o antigo, use `hotkey=CTRL+PLUS`. O ETS2 usa a tecla Q em algumas ações (ex.: estacionamento rápido), que podem disparar junto.
+  / **The default shortcut is now Ctrl + Q** (was Ctrl + =). Extracting the zip over the old files brings the new `.ini`; to keep the old one, use `hotkey=CTRL+PLUS`. ETS2 uses the Q key for some actions (e.g. quick park), which may fire at the same time.
+
+### Corrigido / Fixed
+
+- **O jogo fechava com o painel dentro do jogo e outros overlays** (ex.: overlay do Steam com um mod de multiplayer): o plugin trocava o ponteiro da vtable do `Present`, o overlay do Steam desviava essa função e os dois se chamavam até estourar a pilha. Agora o desvio é feito no código do `dxgi.dll` com o MinHook (BSD), e a vtable fica como estava. A DLL passa a ficar na memória até o jogo fechar. Falta confirmar no ETS2 com o overlay do Steam ligado.
+  / **The game crashed with the in-game panel and other overlays** (e.g. the Steam overlay plus a multiplayer mod): the plugin swapped the `Present` vtable pointer, the Steam overlay detoured that function and the two called each other until the stack overflowed. The detour now goes into the `dxgi.dll` code with MinHook (BSD), leaving the vtable untouched. The DLL now stays in memory until the game closes. Still to be confirmed in ETS2 with the Steam overlay on.
+- **Painel dentro do jogo não aparecia com um mod de multiplayer**: o gancho do outro plugin podia apagar o nosso. O desvio agora é instalado 10 s depois de o plugin ligar; se mesmo assim os quadros não chegarem, o atalho abre o `TrailerSounds.exe`, e o log diz por quê.
+  / **The in-game panel did not show up alongside a multiplayer mod**: the other plugin's hook could erase ours. The detour is now installed 10 s after the plugin starts; if frames still do not arrive, the shortcut opens `TrailerSounds.exe` and the log says why.
+- **Com o painel aberto o mouse também mexia no jogo e não dava para clicar**: o ETS2 lê mouse e teclado pelo DirectInput, que o painel não bloqueava. Agora o jogo não recebe mouse nem teclado com o painel aberto (volante e pedais continuam), e o clique é lido direto do Windows.
+  / **With the panel open the mouse also moved the game and clicks did not register**: ETS2 reads mouse and keyboard through DirectInput, which the panel did not block. The game now receives neither while the panel is open (wheel and pedals still work), and the click is read straight from Windows.
+- **O ponteiro do painel voltava sempre para o centro**: o jogo prende o cursor do Windows no meio da tela. O painel agora tem o próprio ponteiro, movido pelo que o mouse manda (clique e rolagem incluídos).
+  / **The panel pointer kept snapping back to the center**: the game holds the Windows cursor in the middle of the screen. The panel now has its own pointer, driven by what the mouse sends (click and wheel included).
+
 ## [1.0.1] - 2026-12-29
 
 ### Desempenho / Performance

@@ -34,7 +34,7 @@ Uma frase sobre o que esta versão traz.
 1. Baixe **`TrailerSounds-v<VERSAO>-ETS2-<JOGO>-plugins.zip`** (abaixo, em *Assets*).
 2. Extraia **dentro** de `...\steamapps\common\Euro Truck Simulator 2\bin\win_x64\plugins\` (crie a pasta `plugins` se não existir).
 3. Abra o jogo e aceite o aviso de **"SDK features"**.
-4. Dentro do jogo, **Ctrl + =** abre o painel.
+4. Dentro do jogo, **Ctrl + Q** abre o painel.
 
 ### Arquivos
 
@@ -72,7 +72,7 @@ One sentence on what this version brings.
 1. Download **`TrailerSounds-v<VERSAO>-ETS2-<JOGO>-plugins.zip`** (below, under *Assets*).
 2. Extract it **into** `...\steamapps\common\Euro Truck Simulator 2\bin\win_x64\plugins\` (create the `plugins` folder if needed).
 3. Start the game and accept the **"SDK features"** prompt.
-4. In game, **Ctrl + =** opens the panel.
+4. In game, **Ctrl + Q** opens the panel.
 
 ### Files
 
