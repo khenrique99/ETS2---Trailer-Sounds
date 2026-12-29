@@ -11,6 +11,26 @@ Repositório: https://github.com/khenrique99/ETS2---Trailer-Sounds
 
 Projeto irmão (mesmo padrão de arquitetura, tela e releases): `ETS2---Trailer-Control`.
 
+## Equipe
+
+| Papel | Quem executa | Faz | Fala com o Kelvin? |
+|---|---|---|---|
+| **Gerente** | a sessão principal | entende o pedido, planeja, delega, confere e apresenta | sim, é o único |
+| **Engenheiro** | agente `engenheiro` | implementa e corrige, com teste | não |
+| **Testador** | agente `testador` | prova que funciona e que a arquitetura foi respeitada | não |
+| **Commit** | agente `commit` | cria os commits (e o push, se pedido) | não |
+| **Release** | agente `release-standard` | tags, releases e o padrão que o site lê | não |
+
+Se você foi criado como agente, siga só o seu papel em `.claude/agents/`. Se o Kelvin conversa com você, você é o **Gerente**.
+Tudo em **português do Brasil**, curto e direto.
+
+**Fluxo:** entender (no máximo 3 perguntas, com sugestão) → resolver sozinho o que é pequeno → delegar ao `engenheiro` com
+objetivo, pedido nas palavras do Kelvin, arquivos, critérios de aceite e o que fica fora → conferir com o `testador` (até 2 ciclos) →
+apresentar o que mudou, como testar e o que **não** foi verificado → commit só quando o Kelvin pedir. Um agente escreve por vez.
+
+**Padrão de código:** DDD em camadas em [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e regras em [`docs/CLEAN_CODE.md`](docs/CLEAN_CODE.md).
+Trabalho direto na `dev`, sem criar branch a não ser que o Kelvin peça.
+
 ---
 
 ## 1. Regras inegociáveis
@@ -27,8 +47,7 @@ Projeto irmão (mesmo padrão de arquitetura, tela e releases): `ETS2---Trailer-
 | Branch | Uso |
 |---|---|
 | `main` | Estável, só recebe promoções da `dev`. **Nunca** contém `CLAUDE.md` nem `.claude/`. Cada promoção vira a tag `vX.Y.Z+ets2.A.B` (sem tag simples). |
-| `dev` | Integração. Onde ficam `CLAUDE.md` e `.claude/`. Todo trabalho parte daqui. |
-| `feature/<nome>` / `fix/<nome>` | Trabalho novo / correção, a partir da `dev`. |
+| `dev` | Integração. Onde ficam `CLAUDE.md` e `.claude/`. Todo trabalho é feito nela. |
 
 - Nunca commitar direto na `main`. Nunca `push --force` na `main` ou na `dev`.
 - Promover `dev → main` **somente** com `scripts/promote-to-main.ps1 -Version X.Y.Z -Game A.B` (tira os arquivos do Claude).
@@ -45,7 +64,7 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
 
 ### 1.4 Versionamento e releases
 - SemVer. **Fonte única da versão: `src/version.h`** (plugin, app, CMake e `build.ps1` leem de lá).
-  Atualizar também `CHANGELOG.md` (seção `Unreleased` em todo PR para a `dev`; vira `[X.Y.Z]` na promoção).
+  Atualizar também `CHANGELOG.md` (seção `Unreleased` a cada mudança na `dev`; vira `[X.Y.Z]` na promoção).
 - **Padrão lido pelo site** (o `publish-release.ps1` confere antes de publicar):
   - Tag `v<versão do plugin>+ets2.<jogo>`, ex.: `v1.0.1+ets2.1.62.x`; o jogo é `major.minor.x` e o **`.x` é obrigatório**
     (experimental: `v1.1.0-experimental+ets2.1.62.x`).
@@ -62,7 +81,7 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
     padrão fica como está; a correção vale para as próximas. (A numeração foi reiniciada em 1.0.0 por decisão do Kelvin,
     com as releases 2.x apagadas; isso não vira rotina.)
   Release nova para outra versão do jogo = nova tag com o mesmo plugin ou plugin novo.
-- Fluxo: PR na `dev` → `scripts/promote-to-main.ps1 -Version X.Y.Z -Game 1.62.x -Push` → `scripts/build.ps1` na `main` →
+- Fluxo: commit na `dev` → `scripts/promote-to-main.ps1 -Version X.Y.Z -Game 1.62.x -Push` → `scripts/build.ps1` na `main` →
   `scripts/publish-release.ps1 -Game 1.62.x -NotesFile docs\release-notes-<versão>.md` (copiar do modelo).
 - Notas da release em pt-BR e inglês (como no Trailer Control): blocos curtos de mudanças, compatibilidade, instalação, arquivos, novidades.
 - Só o zip da pasta `plugins` vai na release.
@@ -79,7 +98,7 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
   O som de freio é de terceiros: manter `CREDITS.md` correto.
 - Licença: **PolyForm Noncommercial 1.0.0**, copyright de Kelvin Henrique Ferreira (ninguém pode vender). Não voltar para MIT nem
   trocar por licença que permita uso comercial sem o Kelvin pedir. Código de terceiros só se a licença for compatível.
-- O SCS SDK **não** é necessário: `src/scs_sdk_min.h` declara só o usado (layout x64 conferido com `static_assert`).
+- O SCS SDK **não** é necessário: `src/infrastructure/scs_sdk_min.h` declara só o usado (layout x64 conferido com `static_assert`).
 
 ---
 
@@ -93,7 +112,7 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
 - RAII; nada de `new`/`delete` cru (exceto o `Plugin` alocado de propósito em `plugin.cpp`); sem globais mutáveis
   fora de `plugin.cpp` e do estado do app.
 - Funções pequenas, uma responsabilidade, um par `.h/.cpp` por componente. Comentários explicam o **porquê**.
-- Lógica **sem Windows nem SDK** (`brake_sounds`, `config`, `settings_commands`, `wav`...) fica em `aa_core` e tem teste.
+- Lógica **sem Windows nem SDK** (`brake_sounds`, `config`, `settings_commands`, `wav`...) fica em `domain` e `application` e tem teste.
   `brake_sounds` fala com `ISoundOutput`: nos testes entra uma saída falsa.
 - Sem exceções atravessando callbacks do SDK.
 
@@ -109,14 +128,14 @@ Experimentais (ex.: `1.1.0-experimental`; o único sufixo aceito): a versão em 
 - Mudar o ganho (`boost_db`) recalcula os buffers: só com as vozes paradas (`BrakeSounds::applyConfig` faz isso).
 
 ### 2.3 Ajustes (uma tabela só)
-Todo ajuste numérico vive em `floatFields()` (`src/config.cpp`): lê o `.ini`, vai no `status.json`, recebe
+Todo ajuste numérico vive em `floatFields()` (`src/domain/config.cpp`): lê o `.ini`, vai no `status.json`, recebe
 `definir <id> <valor>` e é gravado de volta. Ajuste novo = uma linha ali + uma em `app/texts.cpp` (rótulo/unidade)
 + uma em `DemoSource` (`app/model.cpp`) + comentário no `config/trailer_sounds.ini`. `live=false` quando só vale
 reiniciando o jogo (a tela não mostra). O teste `testJsonAndModel` falha se a tabela e a tela divergirem.
 
 ### 2.4 Tela (identidade visual)
 - A tela segue o **Trailer Control**: paleta e componentes (cabeçalho escuro de 56 px, cartões brancos arredondados,
-  chips de status, botões primário/perigo/secundário, Segoe UI). O painel dentro do jogo (`src/overlay/overlay_ui.cpp`,
+  chips de status, botões primário/perigo/secundário, Segoe UI). O painel dentro do jogo (`src/presentation/overlay/overlay_ui.cpp`,
   ImGui) e o app externo (`app/ui.*`, GDI+) desenham o mesmo layout: mudou a identidade, muda nos dois e no Trailer Control.
 - Mesmos gestos: atalho abre/volta ao jogo, **Esc** volta, painel único; só o app externo tem "Sempre no topo", modo
   `--demo` e a janela de Configurações do atalho (no painel o atalho é `[ui] hotkey` no `.ini`).
@@ -130,13 +149,10 @@ reiniciando o jogo (a tela não mostra). O teste `testJsonAndModel` falha se a t
 - `fake_game --overlay <foto.bmp> [--mouse]` (manual, precisa de tela e GPU/WARP): janela DX11 de verdade, abre o painel
   (`TRAILER_SOUNDS_OVERLAY_TEST=1`, só teste), ajusta por teclado/mouse e confere o `status.json`. As teclas vão por
   mensagem direta à janela do teste (nunca `SendInput` fora dela); `--mouse` move o cursor real por instantes.
-  Rodar quando mexer em `src/overlay/`. O ETS2 de verdade continua sem teste registrado.
+  Rodar quando mexer em `src/presentation/overlay/`. O ETS2 de verdade continua sem teste registrado.
 - O jogo falso aponta a pasta de IPC para uma pasta temporária (`TRAILER_SOUNDS_IPC_DIR`): nunca suja Documentos.
 - Toda mudança de comportamento no som precisa de teste em `tests/tests.cpp` e de linha no `docs/TESTE-NO-JOGO.md`.
 - Não afirmar que algo funciona **no jogo** sem teste real registrado; dizer o que foi só compilado/testado sem o jogo.
-
-### 2.6 Pull requests
-- `feature/*` e `fix/*` → `dev`. Descrição: o quê, por quê, como testou. Build Release limpa e testes passando antes de abrir.
 
 ---
 
@@ -144,25 +160,21 @@ reiniciando o jogo (a tela não mostra). O teste `testJsonAndModel` falha se a t
 
 ```
 src/
-  plugin.cpp            scs_telemetry_init/shutdown; liga os componentes (Plugin alocado no heap)
-  brake_sounds.*        máquina de estados do freio/saída de ar (puro)
-  blinker_alarm.*       alarme da seta: quando apitar + apito embutido (puro; fala com ISoundOutput; sem boost, volume = da voz)
-  sound_output.h        ISoundOutput
-  audio_engine.*        XAudio2 (implementa ISoundOutput)
-  wav.*                 parser WAV + ganho com limitador suave
-  config.*              .ini, tabela de ajustes, sanitização
-  app_bridge.*          thread: command.txt + comandos do painel -> ajustes, status.json, atalho (implementa PanelHost)
-  overlay/              painel dentro do jogo: overlay.* (hook do Present DX11, janela), overlay_ui.* (ImGui),
-                        panel_host.h (interface painel <-> plugin)
-  settings_commands.*   comandos do app -> efeito (puro)
-  command_inbox.* status_writer.* hotkeys.* app_launcher.* log.*
-  shared/               ipc.h, ini_edit, hotkey_combo (usados também pelo app)
-app/                    main (janela), ui (paleta/componentes), model (fontes plugin/demo), texts (PT/EN),
-                        settings (janela do atalho), prefs (idioma/aba, também usada pelo plugin), json
+  plugin.cpp            composição: scs_telemetry_init/shutdown; liga os componentes (Plugin alocado no heap)
+  domain/               regras puras, sem Windows: config (tabela de ajustes), wav, brake_sounds,
+                        blinker_alarm, sound_output (porta de áudio)
+  application/          command, settings_commands (comando -> efeito), panel_host (porta do painel)
+  infrastructure/       audio_engine (XAudio2), wav_file, config_file (.ini), app_bridge (thread),
+                        command_inbox, status_writer, hotkeys, app_launcher, log, legacy_install, scs_sdk_min
+  presentation/overlay/ painel dentro do jogo: overlay.* (hook do Present DX11), overlay_ui.* (ImGui)
+  shared/               ipc.h, ini_edit, hotkey_combo (infraestrutura comum ao plugin e ao app)
+app/                    janela externa (presentation): main, ui, model, texts, settings, prefs, json
 tests/                  tests.cpp, fake_game.cpp
 scripts/                build.ps1, promote-to-main.ps1, publish-release.ps1, make_icon.js
-docs/                   roteiros de teste no jogo (pt-BR e en)
+docs/                   ARCHITECTURE.md, CLEAN_CODE.md e roteiros de teste no jogo (pt-BR e en)
 ```
+
+Camadas e dependências permitidas em `docs/ARCHITECTURE.md`.
 
 Protocolo plugin ↔ app: `src/shared/ipc.h` (`status.json`, `command.txt`, pasta `Documentos\ETS2TrailerSounds`).
 
@@ -176,13 +188,8 @@ Protocolo plugin ↔ app: `src/shared/ipc.h` (`status.json`, `command.txt`, past
   `TrailerSounds.exe`) para `<ETS2>\bin\win_x64\plugins\`. Jogo com `-nointro -developer` para log mais verboso.
 - Sem o jogo: `build\Release\TrailerSounds.exe --demo`.
 
-## 5. Como o Claude deve trabalhar aqui
-- Ler este arquivo antes de começar; trabalhar em branch a partir da `dev`.
+## 5. Como trabalhar aqui
+- Ler este arquivo antes de começar e seguir a seção "Equipe".
 - Ao mexer na tela ou nos releases, olhar o `ETS2---Trailer-Control` para manter o mesmo padrão.
-- Respeitar §1.1 em **todo** commit e PR.
-- Para auditar releases/tags, corrigir o padrão ou preparar a próxima release, usar o agente `release-standard`
-  (`.claude/agents/release-standard.md`): ele carrega as regras de §1.4 e é portátil para os outros projetos do Kelvin.
-
-@.claude/principles.md
-
-@.claude/project.md
+- Não afirmar que algo funciona no jogo sem teste real registrado.
+- Respeitar §1.1 em **todo** commit.
