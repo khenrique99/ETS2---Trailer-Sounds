@@ -3,14 +3,14 @@
 ## assets/sounds/brake_loop.wav e assets/sounds/brake_loop_low.wav
 
 Áudios "carreta temperatura alta" (`brake_loop.wav`) e "carreta temperatura baixa"
-(`brake_loop_low.wav`) do mod de terceiro **ETS Brake Fade 0.8.1.2**, incluídos
-sem alterações. **Não são cobertos pela licença** deste projeto (PolyForm Noncommercial): os direitos pertencem ao
+(`brake_loop_low.wav`) do mod de terceiro **ETS Brake Fade 0.8.1.2**, o de temperatura
+baixa sem alterações e o de temperatura alta encurtado para 7 s, com a emenda do loop suavizada. **Não são cobertos pela licença** deste projeto (PolyForm Noncommercial): os direitos pertencem ao
 autor original do mod. Foram incluídos por decisão do mantenedor deste repositório, que assume
 a responsabilidade por essa redistribuição. Se você é o autor e quer a remoção ou uma
 atribuição diferente, abra uma issue e os arquivos serão tratados de imediato.
 
 Audio "carreta temperatura alta" (`brake_loop.wav`) and "carreta temperatura baixa" (`brake_loop_low.wav`) from the
-third-party mod **ETS Brake Fade 0.8.1.2**, included unmodified. They are **not covered by this project's license**
+third-party mod **ETS Brake Fade 0.8.1.2**, the low temperature one unmodified and the high temperature one shortened to 7 s, with a smoothed loop seam. They are **not covered by this project's license**
 (PolyForm Noncommercial): the rights belong to the mod's original author. They were included at the repository
 maintainer's decision, who takes responsibility for this redistribution. If you are the author and want them removed
 or credited differently, open an issue and the files will be dealt with promptly.
@@ -37,10 +37,10 @@ modeled from spectral measurements of a reference recording; no audio was copied
 ## Software de terceiros / Third-party software
 
 O plugin se comunica com o jogo pela interface pública do SDK de telemetria da SCS Software.
-`src/scs_sdk_min.h` redeclara apenas as partes necessárias.
+`src/infrastructure/scs_sdk_min.h` redeclara apenas as partes necessárias.
 
 The plugin talks to the game through the public SCS Software telemetry SDK interface.
-`src/scs_sdk_min.h` re-declares only the parts it needs.
+`src/infrastructure/scs_sdk_min.h` re-declares only the parts it needs.
 
 Este projeto não é afiliado nem endossado pela SCS Software. "Euro Truck Simulator" e
 "American Truck Simulator" são marcas da SCS Software.

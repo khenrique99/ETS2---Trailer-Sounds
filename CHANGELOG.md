@@ -12,6 +12,32 @@ The format follows [Keep a Changelog](https://keepachangelog.com/) and the proje
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-29
+
+### Desempenho / Performance
+
+- **Som do freio de temperatura alta com 7 s** (antes 37 s): o download fica cerca de 5 MB menor. A entrada continua a mesma e o loop repete do segundo 2 ao 7, com a emenda suavizada.
+  / **High temperature brake sound is now 7 s** (was 37 s): the download is about 5 MB smaller. Same intro; the loop repeats from second 2 to 7, with a smoothed seam.
+- **Mudar o Ganho não trava mais o jogo**: o recálculo dos sons (milhões de amostras) saía na thread do jogo a cada passo do controle. Agora roda em outra thread e a troca é feita quando termina; o freio ainda cala um instante e volta com o ganho novo.
+  / **Changing Gain no longer freezes the game**: the sound recalculation (millions of samples) used to run on the game thread at every step of the control. It now runs on another thread and the swap happens when it finishes; the brake still goes quiet for a moment and returns with the new gain.
+- **Sons carregam em segundo plano**, sem segurar a abertura do jogo; o resultado vai para o log (`Sons carregados em N ms`).
+  / **Sounds load in the background**, without holding the game start; the result goes to the log (`Sons carregados em N ms`).
+- **Cerca de 10 MB a menos de memória**: sem a cópia "crua" dos sons e sem a cópia temporária do arquivo ao carregar (o ganho novo relê o WAV do disco).
+  / **About 10 MB less memory**: no "raw" copy of the sounds and no temporary copy of the file while loading (a new gain re-reads the WAV from disk).
+- **`status.json` só é gravado quando alguém lê**: na partida, a cada comando e enquanto a janela do `TrailerSounds.exe` existir. Antes era regravado todo segundo em `Documentos\ETS2TrailerSounds` (OneDrive/antivírus). A thread da ponte dorme até ter o que fazer (comando do painel, arquivo novo ou janela do app) em vez de acordar 20 vezes por segundo.
+  / **`status.json` is written only when someone reads it**: at start, on every command and while the `TrailerSounds.exe` window exists. It used to be rewritten every second in `Documents\ETS2TrailerSounds` (OneDrive/antivirus). The bridge thread sleeps until there is work (panel command, new file or the app window) instead of waking 20 times a second.
+- **Menos chamadas por frame**: o volume do freio só vai ao XAudio2 quando muda; o `frame_end` consulta um atomic em vez de montar uma `Config`; métricas com `memory_order_relaxed`.
+  / **Fewer calls per frame**: the brake volume goes to XAudio2 only when it changes; `frame_end` checks an atomic instead of building a `Config`; metrics use `memory_order_relaxed`.
+- **Atalho**: consulta a tecla principal primeiro e confere a cada 25 ms (antes, 3 chamadas a cada 15 ms). **Build**: otimização entre arquivos (LTCG) no Release.
+  / **Shortcut**: queries the main key first and polls every 25 ms (it used to make 3 calls every 15 ms). **Build**: link-time optimization (LTCG) in Release.
+
+### Mudou / Changed
+
+- Código reorganizado em camadas (domain, application, infrastructure, presentation), sem mudança de comportamento.
+  / Code reorganized in layers, with no behavior change.
+- Só o carregamento ficou assíncrono: se o freio for apertado enquanto os sons ainda carregam, o som entra assim que ficarem prontos. Os ajustes seguem iguais. Falta medir/ouvir no ETS2 (roteiro: itens 34 a 41).
+  / Only loading became asynchronous: if the brake is pressed while the sounds are still loading, the sound comes in as soon as they are ready. Settings are unchanged. Still to be measured/heard in ETS2 (test script: items 34 to 41).
+
 ## [1.0.0] - 2026-12-04
 
 > **Numeração reiniciada / Numbering restarted:** a primeira release pública do Trailer Sounds será a **1.0.0**

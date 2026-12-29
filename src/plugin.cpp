@@ -8,16 +8,17 @@
 //   BrakeSounds (logica)  ->  AudioEngine (XAudio2)
 //   BlinkerAlarm (logica) ->  AudioEngine (alarme sonoro da seta)
 //   AppBridge (thread)    <->  painel dentro do jogo (Overlay) ou TrailerSounds.exe (status.json / command.txt)
-#include "app_bridge.h"
-#include "app_launcher.h"
-#include "audio_engine.h"
-#include "blinker_alarm.h"
-#include "brake_sounds.h"
-#include "config.h"
-#include "legacy_install.h"
-#include "log.h"
-#include "overlay/overlay.h"
-#include "scs_sdk_min.h"
+#include "infrastructure/app_bridge.h"
+#include "infrastructure/config_file.h"
+#include "infrastructure/app_launcher.h"
+#include "infrastructure/audio_engine.h"
+#include "domain/blinker_alarm.h"
+#include "domain/brake_sounds.h"
+#include "domain/config.h"
+#include "infrastructure/legacy_install.h"
+#include "infrastructure/log.h"
+#include "presentation/overlay/overlay.h"
+#include "infrastructure/scs_sdk_min.h"
 #include "shared/ipc.h"
 #include "version.h"
 
@@ -90,18 +91,24 @@ double nowSeconds() {
     return static_cast<double>(counter.QuadPart) / static_cast<double>(frequency.QuadPart);
 }
 
+// Relaxed: cada metrica e independente e so a tela le (sem ordem entre elas); evita a barreira completa
+// que o store padrao (seq_cst) faz a cada frame.
 void publishMetrics(Plugin &p, double now, float speedKmh) {
-    p.metrics.pedal = p.pedal;
-    p.metrics.speedKmh = speedKmh;
-    p.metrics.heldS = p.sounds.heldSeconds(now);
-    p.metrics.sound = static_cast<int>(p.sounds.state());
+    constexpr auto relaxed = std::memory_order_relaxed;
+    p.metrics.pedal.store(p.pedal, relaxed);
+    p.metrics.speedKmh.store(speedKmh, relaxed);
+    p.metrics.heldS.store(p.sounds.heldSeconds(now), relaxed);
+    p.metrics.sound.store(static_cast<int>(p.sounds.state()), relaxed);
 }
 
 void onFrameEnd(Plugin &p) {
-    Config updated;
-    if (p.bridge && p.bridge->takePending(updated)) {
-        p.sounds.applyConfig(updated);
-        p.blinker.applyConfig(updated);
+    // Quase sempre nao ha ajuste novo: um atomic basta, sem montar uma Config (tres strings) a cada frame.
+    if (p.bridge && p.bridge->hasPending()) {
+        Config updated;
+        if (p.bridge->takePending(updated)) {
+            p.sounds.applyConfig(updated);
+            p.blinker.applyConfig(updated);
+        }
     }
     if (p.paused) return;
 
@@ -222,21 +229,25 @@ scs_result_t scs_telemetry_init(const scs_u32_t version,
     // Se o jogo ja iniciou o COM em outro modo, isto falha sem problema.
     p->comInitialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
 
-    // Sem som (arquivo faltando, sem dispositivo) o plugin continua: a tela mostra o motivo.
-    std::string soundError;
-    const bool soundsLoaded =
-        p->audio.init(p->config, directory + L"trailer_sounds\\", directory + legacy::kSoundFolder, soundError);
-    if (!soundsLoaded) log::error("Sem som: %s", soundError.c_str());
-
     if (!registerTelemetry(*params, *p)) {
         log::error("Falha ao registrar eventos/canais da telemetria.");
         destroyPlugin();
         return SCS_RESULT_generic_error;
     }
 
-    p->bridge = std::make_unique<AppBridge>(p->config, iniPath, p->metrics, soundsLoaded, soundError);
+    p->bridge = std::make_unique<AppBridge>(p->config, iniPath, p->metrics);
     p->bridge->start(onHotkey);
     Overlay::instance().configure(p->config.inGamePanel, p->bridge.get());
+
+    // Os WAV carregam em outra thread (nao seguram a abertura do jogo). Sem som (arquivo faltando, sem
+    // dispositivo) o plugin continua: a tela mostra o motivo. Ate ficar pronto, os sons simplesmente nao tocam.
+    AppBridge *bridge = p->bridge.get();
+    p->audio.start(p->config, directory + L"trailer_sounds\\", directory + legacy::kSoundFolder,
+                   [bridge](bool ok, const std::string &error, unsigned elapsedMs) {
+                       bridge->setSoundStatus(ok, error);
+                       if (ok) log::info("Sons carregados em %u ms.", elapsedMs);
+                       else log::error("Sem som: %s", error.c_str());
+                   });
 
     // So silencia quando o jogo avisar que pausou (comportamento validado no jogo desde a 0.1).
     p->paused = false;

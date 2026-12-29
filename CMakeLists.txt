@@ -8,6 +8,9 @@ project(trailer_sounds VERSION ${AA_VERSION} LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Otimizacao entre arquivos (/GL + /LTCG no MSVC) so no Release: codigo menor e um pouco mais rapido
+set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+
 # Runtime estatico: o usuario nao precisa instalar o VC++ Redistributable
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
@@ -22,20 +25,35 @@ function(aa_target_defaults target)
     endif()
 endfunction()
 
-# ---------------------------------------------------------------- logica sem Windows/SDK (testavel)
+# ---------------------------------------------------------------- domain: regras puras, sem Windows
+add_library(aa_domain STATIC
+    src/domain/config.cpp
+    src/domain/wav.cpp
+    src/domain/brake_sounds.cpp
+    src/domain/blinker_alarm.cpp
+)
+aa_target_defaults(aa_domain)
+
+# ---------------------------------------------------------------- application: casos de uso
+add_library(aa_application STATIC
+    src/application/command.cpp
+    src/application/settings_commands.cpp
+)
+aa_target_defaults(aa_application)
+target_link_libraries(aa_application PUBLIC aa_domain)
+
+# ---------------------------------------------------------------- infraestrutura testavel (sem o SDK)
 add_library(aa_core STATIC
-    src/config.cpp
-    src/wav.cpp
-    src/brake_sounds.cpp
-    src/blinker_alarm.cpp
-    src/legacy_install.cpp
-    src/command_inbox.cpp
-    src/settings_commands.cpp
-    src/status_writer.cpp
+    src/infrastructure/config_file.cpp
+    src/infrastructure/wav_file.cpp
+    src/infrastructure/legacy_install.cpp
+    src/infrastructure/command_inbox.cpp
+    src/infrastructure/status_writer.cpp
     src/shared/ini_edit.cpp
     src/shared/hotkey_combo.cpp
 )
 aa_target_defaults(aa_core)
+target_link_libraries(aa_core PUBLIC aa_application)
 
 # ---------------------------------------------------------------- Dear ImGui (painel dentro do jogo)
 # Dear ImGui (MIT), baixado no configure; nao e versionado. So o necessario para DX11 + Win32.
@@ -59,16 +77,16 @@ target_compile_definitions(imgui_aa PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SE
 target_link_libraries(imgui_aa PUBLIC d3d11 dxgi dwmapi)
 
 # ---------------------------------------------------------------- plugin (DLL do jogo)
-# Usa src/scs_sdk_min.h: nao precisa baixar o SCS SDK.
+# Usa src/infrastructure/scs_sdk_min.h: nao precisa baixar o SCS SDK.
 add_library(trailer_sounds SHARED
     src/plugin.cpp
-    src/log.cpp
-    src/audio_engine.cpp
-    src/app_bridge.cpp
-    src/app_launcher.cpp
-    src/hotkeys.cpp
-    src/overlay/overlay.cpp
-    src/overlay/overlay_ui.cpp
+    src/infrastructure/log.cpp
+    src/infrastructure/audio_engine.cpp
+    src/infrastructure/app_bridge.cpp
+    src/infrastructure/app_launcher.cpp
+    src/infrastructure/hotkeys.cpp
+    src/presentation/overlay/overlay.cpp
+    src/presentation/overlay/overlay_ui.cpp
     app/prefs.cpp
     app/texts.cpp
     src/exports.def
